@@ -1,0 +1,1218 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Simulateur de Soufflerie 3D – Équilibre et Décollage (Collège Ahuntsic)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet">
+  
+  <!-- Three.js r128 & OrbitControls -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+
+  <style>
+    body {
+      font-family: 'Inter', sans-serif;
+      margin: 0;
+      overflow: hidden;
+      background-color: #060912;
+      color: #f8fafc;
+      user-select: none;
+    }
+    .font-mono-tech {
+      font-family: 'JetBrains Mono', monospace;
+    }
+    #canvas-container {
+      width: 100vw;
+      height: 100vh;
+      position: relative;
+      display: block;
+    }
+    canvas#three-canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      outline: none;
+    }
+    /* Curseurs modernes */
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      height: 6px;
+      background: #1e293b;
+      border-radius: 999px;
+      outline: none;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: #38bdf8;
+      cursor: pointer;
+      border: 2px solid #060912;
+      box-shadow: 0 0 10px rgba(56, 189, 248, 0.75);
+      transition: transform 0.12s ease;
+    }
+    input[type="range"]::-webkit-slider-thumb:hover {
+      transform: scale(1.15);
+    }
+    input[type="range"].amber-slider::-webkit-slider-thumb {
+      background: #fbbf24;
+      box-shadow: 0 0 10px rgba(251, 191, 36, 0.75);
+    }
+    /* Fraction verticale pure en CSS */
+    .frac {
+      display: inline-flex;
+      flex-direction: column;
+      align-items: center;
+      vertical-align: middle;
+      margin: 0 3px;
+      line-height: 1.05;
+    }
+    .frac-num {
+      border-bottom: 1.5px solid currentColor;
+      padding: 0 3px 1px 3px;
+    }
+    .frac-den {
+      padding: 1px 3px 0 3px;
+    }
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .panel-scroll::-webkit-scrollbar {
+      width: 4px;
+    }
+    .panel-scroll::-webkit-scrollbar-thumb {
+      background: #334155;
+      border-radius: 4px;
+    }
+  </style>
+</head>
+<body>
+
+  <div id="canvas-container">
+    <!-- BARRE SUPÉRIEURE ÉPURÉE : SÉLECTEUR DES 5 MODÈLES D'AILES -->
+    <header class="absolute top-3 left-3 right-3 z-20 flex flex-col items-center pointer-events-none">
+      <div class="bg-slate-950/90 backdrop-blur-xl border border-slate-800/90 rounded-2xl px-3 py-2 shadow-2xl pointer-events-auto max-w-full flex flex-col xl:flex-row items-center gap-2.5">
+        <div class="flex items-center gap-2 px-1 shrink-0">
+          <span class="w-2.5 h-2.5 rounded-full bg-sky-400"></span>
+          <span class="text-xs font-bold tracking-tight text-white">Soufflerie 3D</span>
+          <span class="text-[10px] font-mono-tech text-slate-400 hidden sm:inline">• Collège Ahuntsic</span>
+        </div>
+
+        <nav id="wing-selector" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar max-w-full">
+          <button data-wing="wing1" class="wing-btn active shrink-0 px-2.5 py-1.5 rounded-xl text-xs font-semibold transition flex items-center gap-1.5 cursor-pointer bg-amber-500/20 text-amber-300 border border-amber-400/60">
+            <span class="w-2 h-2 rounded-full bg-amber-400"></span>
+            1. Jaune cambrée
+          </button>
+          <button data-wing="wing2" class="wing-btn shrink-0 px-2.5 py-1.5 rounded-xl text-xs font-medium transition flex items-center gap-1.5 cursor-pointer bg-slate-900/90 text-slate-300 border border-transparent hover:border-slate-700">
+            <span class="w-2 h-2 rounded-full bg-red-500"></span>
+            2. Rouge longue
+          </button>
+          <button data-wing="wing3" class="wing-btn shrink-0 px-2.5 py-1.5 rounded-xl text-xs font-medium transition flex items-center gap-1.5 cursor-pointer bg-slate-900/90 text-slate-300 border border-transparent hover:border-slate-700">
+            <span class="w-2 h-2 rounded-full bg-red-500"></span>
+            3. Rouge (barre métal)
+          </button>
+          <button data-wing="wing5" class="wing-btn shrink-0 px-2.5 py-1.5 rounded-xl text-xs font-medium transition flex items-center gap-1.5 cursor-pointer bg-slate-900/90 text-rose-300 border border-transparent hover:border-rose-800">
+            <span class="w-2 h-2 rounded-full bg-rose-500"></span>
+            5. Prototype raté
+          </button>
+          <button data-wing="wing6" class="wing-btn shrink-0 px-2.5 py-1.5 rounded-xl text-xs font-medium transition flex items-center gap-1.5 cursor-pointer bg-slate-900/90 text-amber-200 border border-transparent hover:border-amber-500/50">
+            <span class="w-2 h-2 rounded-full bg-amber-300"></span>
+            6. Aile optimisée
+          </button>
+        </nav>
+      </div>
+
+      <!-- Badge d'alerte discret uniquement pour le prototype non fonctionnel -->
+      <div id="failed-badge" class="hidden mt-2 bg-rose-950/92 backdrop-blur-md border border-rose-500/80 text-rose-200 text-xs font-semibold px-4 py-1.5 rounded-full shadow-lg pointer-events-auto">
+        ⚠️ Prototype initial (Mod. 6) : Non fonctionnel — tourbillons marginaux & instabilité chronique
+      </div>
+    </header>
+
+    <!-- LÉGENDE DISCRÈTE EN BAS À GAUCHE -->
+    <div class="hidden sm:flex flex-col gap-1.5 absolute bottom-4 left-4 z-10 bg-slate-950/80 backdrop-blur-md border border-slate-800/85 rounded-xl px-3.5 py-2.5 text-[11px] text-slate-300 pointer-events-none">
+      <div class="font-semibold text-white" id="wing-caption">Aile 1 : Jaune cambrée avec volet mobile (Balsa & film jaune)</div>
+      <div class="flex flex-wrap items-center gap-x-4 gap-y-1">
+        <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-cyan-400"></span> Dessus de l'aile (Air rapide, P↓)</span>
+        <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-amber-400"></span> Dessous de l'aile (Air lent, P↑)</span>
+        <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm bg-emerald-400"></span> Portance L</span>
+      </div>
+    </div>
+
+    <!-- BOUTON MOBILE POUR LE PANNEAU DE CONTRÔLE -->
+    <button id="mobile-toggle-btn" class="md:hidden fixed bottom-4 right-4 z-30 bg-sky-500 text-slate-950 font-bold text-xs px-4 py-2.5 rounded-full shadow-xl">
+      Soufflerie & Bernoulli
+    </button>
+
+    <!-- PANNEAU LATÉRAL DROIT UNIQUE & COMPACT -->
+    <aside id="control-panel" class="fixed md:absolute bottom-0 md:bottom-auto md:top-20 right-0 md:right-4 w-full md:w-[350px] max-h-[84vh] md:max-h-[calc(100vh-96px)] overflow-y-auto panel-scroll z-20 bg-slate-950/90 backdrop-blur-xl border-t md:border border-slate-800/90 rounded-t-3xl md:rounded-2xl p-4 shadow-2xl transition-transform duration-300 translate-y-full md:translate-y-0 space-y-3">
+      
+      <div class="flex items-center justify-between md:hidden pb-1.5 border-b border-slate-800">
+        <span class="text-xs font-bold uppercase tracking-wider text-slate-300">Soufflerie & Bernoulli</span>
+        <button id="mobile-close-btn" class="text-slate-400 hover:text-white px-2 py-0.5 text-sm">✕</button>
+      </div>
+
+      <!-- 1. GRAND VOYANT D'ÉTAT (AU SOL / VOL STABLE EN ÉQUILIBRE / SUR-PORTANCE / DÉCROCHAGE) -->
+      <div id="status-card" class="rounded-xl p-3 border-2 border-slate-700 bg-slate-900/90 text-center transition-all duration-200">
+        <div id="status-title" class="text-sm font-extrabold tracking-wide text-slate-200">
+          AU SOL / PORTANCE INSUFFISANTE
+        </div>
+        <div id="status-sub" class="text-[11px] font-mono-tech text-slate-400 mt-0.5">
+          L (0.28 N) &lt; mg (0.43 N) • Ratio : 65 %
+        </div>
+      </div>
+
+      <!-- 2. CONTRÔLES ESSENTIELS : VITESSE, ANGLE D'ATTAQUE & ESSAIS LABO -->
+      <div class="bg-slate-900/75 border border-slate-800/90 rounded-xl p-3.5 space-y-3">
+        <!-- Vitesse de l'air v -->
+        <div>
+          <div class="flex justify-between items-center mb-1">
+            <label for="slider-v" class="text-xs font-semibold text-slate-200">Vitesse de l'air (v)</label>
+            <span id="val-v" class="text-xs font-bold font-mono-tech text-sky-400 bg-slate-950 px-2.5 py-0.5 rounded-md border border-sky-500/30">3.9 m/s</span>
+          </div>
+          <input id="slider-v" type="range" min="0" max="10" value="3.9" step="0.1" class="w-full" />
+        </div>
+
+        <!-- Angle d'attaque α -->
+        <div>
+          <div class="flex justify-between items-center mb-1">
+            <label for="slider-alpha" class="text-xs font-semibold text-slate-200">Angle d'attaque (α)</label>
+            <span id="val-alpha" class="text-xs font-bold font-mono-tech text-amber-400 bg-slate-950 px-2.5 py-0.5 rounded-md border border-amber-500/30">+25°</span>
+          </div>
+          <input id="slider-alpha" type="range" min="-5" max="30" value="25" step="1" class="w-full amber-slider" />
+        </div>
+
+        <!-- Boutons rapides : Essais réels du laboratoire -->
+        <div class="pt-0.5">
+          <div class="text-[10px] font-semibold uppercase tracking-wider text-slate-400 mb-1.5">Points d'équilibre mesurés :</div>
+          <div id="lab-buttons" class="grid grid-cols-2 gap-1.5">
+            <!-- Injecté dynamiquement -->
+          </div>
+        </div>
+      </div>
+
+      <!-- 3. CARTE DYNAMIQUE DE L'ÉQUATION DE BERNOULLI -->
+      <div class="bg-gradient-to-b from-sky-950/45 to-slate-900/95 border border-sky-500/35 rounded-xl p-3.5 space-y-2.5">
+        <div class="flex items-center justify-between">
+          <span class="text-[11px] font-bold uppercase tracking-wider text-sky-300">Équation de Bernoulli</span>
+          <span class="text-[10px] font-mono-tech text-slate-400">ρ = 1,225 kg/m³</span>
+        </div>
+
+        <!-- Formules centrées avec fraction verticale -->
+        <div class="bg-slate-950/90 border border-slate-800 rounded-lg py-2 px-2 text-center font-mono-tech space-y-1">
+          <div class="text-[11px] font-semibold text-white">
+            P + <span class="frac"><span class="frac-num">1</span><span class="frac-den">2</span></span>ρv² + ρgy = constante
+          </div>
+          <div class="text-[10px] text-sky-300">
+            ΔP = P<sub>dessous</sub> − P<sub>dessus</sub>
+          </div>
+        </div>
+
+        <!-- Vitesses dessus / dessous -->
+        <div class="grid grid-cols-2 gap-2 font-mono-tech text-xs">
+          <div class="bg-cyan-950/45 border border-cyan-800/50 rounded-lg p-2">
+            <div class="text-[10px] text-cyan-300">v<sub>dessus</sub> (Air rapide)</div>
+            <div id="bern-v-top" class="font-bold text-white mt-0.5">4.55 m/s</div>
+          </div>
+          <div class="bg-amber-950/45 border border-amber-800/50 rounded-lg p-2">
+            <div class="text-[10px] text-amber-300">v<sub>dessous</sub> (Air lent)</div>
+            <div id="bern-v-bot" class="font-bold text-white mt-0.5">3.35 m/s</div>
+          </div>
+        </div>
+
+        <!-- Différence de pression ΔP et Bilan Portance L vs Poids mg -->
+        <div class="grid grid-cols-2 gap-2 font-mono-tech text-xs">
+          <div class="bg-slate-950/85 border border-slate-800 rounded-lg p-2 text-center">
+            <div class="text-[10px] text-slate-400">Différence ΔP</div>
+            <div id="bern-dp" class="font-bold text-sky-400 mt-0.5">+5.81 Pa</div>
+          </div>
+          <div class="bg-slate-950/85 border border-slate-800 rounded-lg p-2 text-center">
+            <div class="text-[10px] text-slate-400">Portance L / Poids mg</div>
+            <div id="bern-forces" class="font-bold text-emerald-400 mt-0.5">0.43 / 0.43 N</div>
+          </div>
+        </div>
+      </div>
+
+    </aside>
+  </div>
+
+  <script>
+    (function () {
+      // =========================================================================
+      // 1. BASE DE DONNÉES CALIBRÉE DES 5 MODÈLES DU PROJET (COLLÈGE AHUNTSIC)
+      // =========================================================================
+      const RHO = 1.225; // kg/m³
+      const G = 9.81;    // m/s²
+      const SCENE_SCALE = 0.36; // 1 cm = 0.36 unités 3D
+
+      /*
+       * CALIBRATION PHYSIQUE DE L'ÉQUILIBRE :
+       * En soufflerie, l'équilibre stable (L = mg) est observé aux couples (v, α) mesurés :
+       * - Aile 1 (Jaune) : (3,9 m/s ; 25°) et (5,6 m/s ; 10°)
+       * - Aile 2 (Rouge longue) : (3,6 m/s ; 20°) et (4,8 m/s ; 10°)
+       * - Aile 3 (Rouge barre métal) : (3,2 m/s ; 20°) et (4,2 m/s ; 10°)
+       * - Prototype raté (Mod. 6) : Toujours instable
+       * - Aile optimisée : (2,8 m/s ; 12°) et (4,0 m/s ; 6°)
+       */
+      const WINGS = {
+        wing1: {
+          id: 'wing1',
+          caption: 'Aile 1 : Jaune cambrée avec volet mobile (Balsa & film jaune)',
+          rootChordCm: 14.0,
+          tipChordCm: 14.0,
+          spanCm: 28.0,
+          areaCm2: 516.6,
+          areaUncertaintyCm2: 0.1,
+          thickRatio: 0.14,
+          camber: 0.052,
+          profileType: 'cambered',
+          skinType: 'yellow',
+          mastType: 'wood_tab',
+          hasFlap: true,
+          massG: 52.5,
+          massUncertaintyG: 0.1,
+          functional: true,
+          // Recalibre avec la masse et la surface mesurees : CL(25 deg) ~ 1.07 et CL(10 deg) ~ 0.52.
+          zeroLiftDeg: -4.1269349845,
+          clSlopePerDeg: 0.0367403945,
+          stallDeg: 28.5,
+          defaultV: 3.9,
+          defaultAlpha: 25,
+          labTests: [
+            { label: 'Essai 1 : 3,9 m/s | 25°', v: 3.9, alpha: 25 },
+            { label: 'Essai 2 : 5,6 m/s | 10°', v: 5.6, alpha: 10 }
+          ]
+        },
+        wing2: {
+          id: 'wing2',
+          caption: 'Aile 2 : Rouge longue cambrée plein-bord (Tuck Tape horizontal)',
+          rootChordCm: 14.0,
+          tipChordCm: 14.0,
+          spanCm: 28.0,
+          areaCm2: 549.0,
+          areaUncertaintyCm2: 0.1,
+          thickRatio: 0.15,
+          camber: 0.048,
+          profileType: 'cambered',
+          skinType: 'tuck_horiz',
+          mastType: 'wood_through',
+          hasFlap: false,
+          massG: 47.9,
+          massUncertaintyG: 0.1,
+          functional: true,
+          // Recalibre avec la masse et la surface mesurees : CL(20 deg) ~ 1.08 et CL(10 deg) ~ 0.61.
+          zeroLiftDeg: -2.8571428571,
+          clSlopePerDeg: 0.0471736129,
+          stallDeg: 25.0,
+          defaultV: 3.6,
+          defaultAlpha: 20,
+          labTests: [
+            { label: 'Seuil 1 : 3,6 m/s | 20°', v: 3.6, alpha: 20 },
+            { label: 'Seuil 2 : 4,8 m/s | 10°', v: 4.8, alpha: 10 }
+          ]
+        },
+        wing3: {
+          id: 'wing3',
+          caption: 'Aile 3 : Rouge rectangulaire symétrique (Double support bois + métal)',
+          rootChordCm: 15.0,
+          tipChordCm: 15.0,
+          spanCm: 24.0,
+          areaCm2: 440.0,
+          areaUncertaintyCm2: 0.1,
+          thickRatio: 0.17,
+          camber: 0.0,
+          profileType: 'wedge_sym',
+          skinType: 'tuck_vert',
+          mastType: 'composite_metal',
+          hasFlap: false,
+          massG: 75.6,
+          massUncertaintyG: 0.1,
+          functional: true,
+          // Recalibre avec la masse et la surface mesurees : CL(20 deg) ~ 2.69 et CL(10 deg) ~ 1.56.
+          zeroLiftDeg: -3.8378378378,
+          clSlopePerDeg: 0.1127366734,
+          stallDeg: 24.0,
+          defaultV: 3.2,
+          defaultAlpha: 20,
+          labTests: [
+            { label: 'Essai 1 : 3,2 m/s | 20°', v: 3.2, alpha: 20 },
+            { label: 'Essai 2 : 4,2 m/s | 10°', v: 4.2, alpha: 10 }
+          ]
+        },
+        wing5: {
+          id: 'wing5',
+          caption: 'Prototype initial (Mod. 6) : Courte symétrique en coin — Non fonctionnelle',
+          rootChordCm: 15.2,
+          tipChordCm: 16.0,
+          spanCm: 19.0,
+          areaCm2: 412.5,
+          areaUncertaintyCm2: 0.1,
+          thickRatio: 0.19,
+          camber: 0.0,
+          profileType: 'wedge_sym',
+          skinType: 'tuck_horiz',
+          mastType: 'wood_fillet',
+          hasFlap: false,
+          massG: 42.0,
+          massUncertaintyG: 0.1,
+          functional: false,
+          zeroLiftDeg: 0.0,
+          clSlopePerDeg: 0.045,
+          stallDeg: 8.0,
+          defaultV: 4.5,
+          defaultAlpha: 10,
+          labTests: [
+            { label: 'Test Raté 1 : 4,5 m/s | 10°', v: 4.5, alpha: 10 },
+            { label: 'Test Raté 2 : 5,5 m/s | 5°', v: 5.5, alpha: 5 }
+          ]
+        },
+        wing6: {
+          id: 'wing6',
+          caption: 'Aile optimisée (Modèle idéal) : Or champagne & titane, profil cambré + winglet',
+          rootChordCm: 13.0,
+          tipChordCm: 9.4,
+          spanCm: 32.0,
+          wingletHeightCm: 2.6,
+          thickRatio: 0.135,
+          camber: 0.056,
+          profileType: 'ideal_winglet',
+          skinType: 'champagne_gold',
+          mastType: 'streamlined_titanium',
+          hasFlap: false,
+          massG: 32,
+          functional: true,
+          // Calibration : (2,8 m/s ; 12°) et (4,0 m/s ; 6°)
+          zeroLiftDeg: -5.5,
+          clSlopePerDeg: 0.105,
+          stallDeg: 24.0,
+          defaultV: 2.8,
+          defaultAlpha: 12,
+          labTests: [
+            { label: 'Basse vit. : 2,8 m/s | 12°', v: 2.8, alpha: 12 },
+            { label: 'Croisière : 4,0 m/s | 6°', v: 4.0, alpha: 6 }
+          ]
+        }
+      };
+
+      const state = {
+        wingId: 'wing1',
+        v: 3.9,
+        alpha: 25
+      };
+
+      // =========================================================================
+      // 2. SCÈNE THREE.JS, CAMÉRA & ÉCLAIRAGE STUDIO
+      // =========================================================================
+      const container = document.getElementById('canvas-container');
+      const scene = new THREE.Scene();
+      scene.background = new THREE.Color(0x060912);
+      scene.fog = new THREE.FogExp2(0x060912, 0.013);
+
+      const camera = new THREE.PerspectiveCamera(40, window.innerWidth / window.innerHeight, 0.1, 500);
+      camera.position.set(-13.5, 6.2, 16.5);
+
+      const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = 1.18;
+      renderer.domElement.id = 'three-canvas';
+      container.insertBefore(renderer.domElement, container.firstChild);
+
+      const controls = new THREE.OrbitControls(camera, renderer.domElement);
+      controls.enableDamping = true;
+      controls.dampingFactor = 0.06;
+      controls.target.set(0.8, 0.8, 2.2);
+      controls.minDistance = 6;
+      controls.maxDistance = 46;
+
+      scene.add(new THREE.AmbientLight(0xffffff, 0.72));
+
+      const keyLight = new THREE.DirectionalLight(0xfffaf0, 1.9);
+      keyLight.position.set(-10, 22, 14);
+      keyLight.castShadow = true;
+      keyLight.shadow.mapSize.width = 2048;
+      keyLight.shadow.mapSize.height = 2048;
+      keyLight.shadow.camera.near = 1;
+      keyLight.shadow.camera.far = 60;
+      const d = 16;
+      keyLight.shadow.camera.left = -d;
+      keyLight.shadow.camera.right = d;
+      keyLight.shadow.camera.top = d;
+      keyLight.shadow.camera.bottom = -d;
+      scene.add(keyLight);
+
+      const fillLight = new THREE.DirectionalLight(0x93c5fd, 0.85);
+      fillLight.position.set(14, -6, -12);
+      scene.add(fillLight);
+
+      // Sol de référence de la soufflerie (Y = -4.2)
+      const floorGrid = new THREE.GridHelper(36, 36, 0x334155, 0x162033);
+      floorGrid.position.y = -4.2;
+      scene.add(floorGrid);
+
+      // =========================================================================
+      // 3. TIGE VERTICALE FIXE & POINT PIVOT MÉCANIQUE IMMOBILE
+      // =========================================================================
+      const PIVOT_Y = 0.5;
+      const PIVOT_Z = -1.2;
+
+      const fixedStandGroup = new THREE.Group();
+      scene.add(fixedStandGroup);
+
+      const standSteelMat = new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.78, roughness: 0.25 });
+      const brassPivotMat = new THREE.MeshStandardMaterial({ color: 0xf59e0b, metalness: 0.85, roughness: 0.22 });
+      const chromePinMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.9, roughness: 0.18 });
+
+      const heavyBase = new THREE.Mesh(
+        new THREE.CylinderGeometry(1.15, 1.35, 0.35, 32),
+        standSteelMat
+      );
+      heavyBase.position.set(0, -4.02, PIVOT_Z);
+      heavyBase.receiveShadow = true;
+      fixedStandGroup.add(heavyBase);
+
+      const verticalRodHeight = 6.2;
+      const fixedVerticalRod = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.18, 0.20, verticalRodHeight, 24),
+        standSteelMat
+      );
+      fixedVerticalRod.position.set(0, -4.2 + verticalRodHeight / 2, PIVOT_Z);
+      fixedVerticalRod.castShadow = true;
+      fixedStandGroup.add(fixedVerticalRod);
+
+      const fixedCollar = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.34, 0.34, 0.65, 24),
+        standSteelMat
+      );
+      fixedCollar.position.set(0, PIVOT_Y, PIVOT_Z);
+      fixedStandGroup.add(fixedCollar);
+
+      const bracketArm = new THREE.Mesh(
+        new THREE.BoxGeometry(0.32, 0.32, 0.45),
+        chromePinMat
+      );
+      bracketArm.position.set(0, PIVOT_Y, PIVOT_Z + 0.12);
+      fixedStandGroup.add(bracketArm);
+
+      const pivotHingePin = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.16, 0.16, 0.95, 20),
+        brassPivotMat
+      );
+      pivotHingePin.rotation.z = Math.PI / 2;
+      pivotHingePin.position.set(0, PIVOT_Y, PIVOT_Z + 0.22);
+      fixedStandGroup.add(pivotHingePin);
+
+      // =========================================================================
+      // 4. TEXTURES PROCÉDURALES (TUCK TAPE ROUGE, FILM JAUNE, OR CHAMPAGNE)
+      // =========================================================================
+      function createTuckTapeTexture(verticalStrips = false) {
+        const size = 512;
+        const canvas = document.createElement('canvas');
+        canvas.width = size;
+        canvas.height = size;
+        const ctx = canvas.getContext('2d');
+        ctx.fillStyle = '#dc1420';
+        ctx.fillRect(0, 0, size, size);
+
+        const strips = verticalStrips ? 6 : 4;
+        for (let s = 0; s < strips; s++) {
+          if (!verticalStrips) {
+            const h = size / strips;
+            const y0 = s * h;
+            const g = ctx.createLinearGradient(0, y0, 0, y0 + h);
+            g.addColorStop(0, '#8a0810');
+            g.addColorStop(0.08, '#ef232e');
+            g.addColorStop(0.5, '#d9121e');
+            g.addColorStop(0.92, '#ef232e');
+            g.addColorStop(1, '#7a060c');
+            ctx.fillStyle = g;
+            ctx.fillRect(0, y0, size, h);
+          } else {
+            const w = size / strips;
+            const x0 = s * w;
+            const g = ctx.createLinearGradient(x0, 0, x0 + w, 0);
+            g.addColorStop(0, '#8a0810');
+            g.addColorStop(0.08, '#ef232e');
+            g.addColorStop(0.5, '#d9121e');
+            g.addColorStop(0.92, '#ef232e');
+            g.addColorStop(1, '#7a060c');
+            ctx.fillStyle = g;
+            ctx.fillRect(x0, 0, w, size);
+          }
+        }
+        ctx.fillStyle = '#111111';
+        ctx.font = 'bold 18px Inter, sans-serif';
+        ctx.fillText('Tuck Tape', 60, 120);
+        ctx.fillText('Tuck Tape', 280, 320);
+
+        const tex = new THREE.CanvasTexture(canvas);
+        tex.wrapS = THREE.RepeatWrapping;
+        tex.wrapT = THREE.RepeatWrapping;
+        return tex;
+      }
+
+      function createYellowTexture() {
+        const size = 256;
+        const canvas = document.createElement('canvas');
+        canvas.width = size;
+        canvas.height = size;
+        const ctx = canvas.getContext('2d');
+        const g = ctx.createLinearGradient(0, 0, size, size);
+        g.addColorStop(0, '#facc15');
+        g.addColorStop(0.5, '#eab308');
+        g.addColorStop(1, '#ca8a04');
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, size, size);
+        const tex = new THREE.CanvasTexture(canvas);
+        tex.wrapS = THREE.RepeatWrapping;
+        tex.wrapT = THREE.RepeatWrapping;
+        return tex;
+      }
+
+      function createChampagneGoldTexture() {
+        const size = 512;
+        const canvas = document.createElement('canvas');
+        canvas.width = size;
+        canvas.height = size;
+        const ctx = canvas.getContext('2d');
+        const grad = ctx.createLinearGradient(0, 0, size, size);
+        grad.addColorStop(0.0, '#d8be8a');
+        grad.addColorStop(0.35, '#cbb589');
+        grad.addColorStop(0.65, '#dfd0ae');
+        grad.addColorStop(1.0, '#bfa678');
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, size, size);
+        for (let i = 0; i < 1000; i++) {
+          ctx.fillStyle = Math.random() > 0.5 ? 'rgba(255, 250, 235, 0.08)' : 'rgba(90, 78, 56, 0.07)';
+          ctx.fillRect(Math.random() * size, Math.random() * size, 30 + Math.random() * 90, 1);
+        }
+        const tex = new THREE.CanvasTexture(canvas);
+        tex.wrapS = THREE.RepeatWrapping;
+        tex.wrapT = THREE.RepeatWrapping;
+        return tex;
+      }
+
+      const tuckHorizTex = createTuckTapeTexture(false);
+      const tuckVertTex = createTuckTapeTexture(true);
+      const yellowTex = createYellowTexture();
+      const champagneTex = createChampagneGoldTexture();
+
+      const standardSkinMat = new THREE.MeshPhysicalMaterial({
+        map: yellowTex,
+        roughness: 0.2,
+        metalness: 0.02,
+        clearcoat: 0.85,
+        side: THREE.DoubleSide
+      });
+
+      const champagneGoldMat = new THREE.MeshPhysicalMaterial({
+        map: champagneTex,
+        color: 0xe6cfa0,
+        metalness: 0.78,
+        roughness: 0.24,
+        clearcoat: 0.85,
+        side: THREE.DoubleSide
+      });
+
+      const satinTitaniumMat = new THREE.MeshPhysicalMaterial({
+        color: 0x9ca3af,
+        metalness: 0.86,
+        roughness: 0.22,
+        clearcoat: 0.7,
+        side: THREE.DoubleSide
+      });
+
+      const balsaMat = new THREE.MeshStandardMaterial({
+        color: 0xebd2a9,
+        roughness: 0.78
+      });
+
+      const greenTapeMat = new THREE.MeshStandardMaterial({
+        color: 0x34d399,
+        roughness: 0.6
+      });
+
+      // =========================================================================
+      // 5. HIÉRARCHIE DU PIVOT FIXE & CONTRÔLE DE L'ÉQUILIBRE
+      // =========================================================================
+      const pivotJointGroup = new THREE.Group();
+      pivotJointGroup.position.set(0, PIVOT_Y, PIVOT_Z + 0.22);
+      scene.add(pivotJointGroup);
+
+      const pitchGroup = new THREE.Group();
+      pivotJointGroup.add(pitchGroup);
+
+      const wingAssembly = new THREE.Group();
+      pitchGroup.add(wingAssembly);
+
+      const liftArrow = new THREE.ArrowHelper(new THREE.Vector3(0, 1, 0), new THREE.Vector3(0.4, 0.2, 4.5), 2.5, 0x10b981, 0.55, 0.32);
+      pivotJointGroup.add(liftArrow);
+
+      // Tourbillons marginaux pour le prototype raté (Mod. 6)
+      const vortexGroup = new THREE.Group();
+      pivotJointGroup.add(vortexGroup);
+      const vortexRings = [];
+      for (let k = 0; k < 6; k++) {
+        const torus = new THREE.Mesh(
+          new THREE.TorusGeometry(0.42 + (k % 3) * 0.22, 0.03, 8, 20),
+          new THREE.MeshBasicMaterial({ color: 0xf43f5e, transparent: true, opacity: 0.65 })
+        );
+        vortexGroup.add(torus);
+        vortexRings.push({ mesh: torus, idx: k });
+      }
+      vortexGroup.visible = false;
+
+      // =========================================================================
+      // 6. GÉOMÉTRIE DES AILES HORIZONTALES (DESSUS VERS +Y, ENVERGURE VERS +Z)
+      // =========================================================================
+      function getAirfoilPointHorizontal(u, chord, thickRatio, camber, profileType, side) {
+        u = Math.max(0, Math.min(1, u));
+        const x = u * chord;
+        let halfY = 0;
+        let yCamber = 0;
+
+        if (profileType === 'cambered' || profileType === 'ideal_winglet') {
+          const yt = 5 * thickRatio * chord * (
+            0.2969 * Math.sqrt(u) -
+            0.1260 * u -
+            0.3516 * u * u +
+            0.2843 * u * u * u -
+            0.1015 * u * u * u * u
+          );
+          halfY = Math.max(0.004 * chord, yt);
+          const p = profileType === 'ideal_winglet' ? 0.40 : 0.38;
+          const yc = u < p
+            ? (camber / (p * p)) * (2 * p * u - u * u)
+            : (camber / ((1 - p) * (1 - p))) * ((1 - 2 * p) + 2 * p * u - u * u);
+          yCamber = yc * chord;
+        } else {
+          const R = 0.5 * thickRatio * chord;
+          if (x <= R) {
+            const dx = R - x;
+            halfY = Math.sqrt(Math.max(0, R * R - dx * dx));
+          } else {
+            const t = (x - R) / Math.max(0.0001, chord - R);
+            const teMin = 0.008 * chord;
+            halfY = R * (1 - t) + teMin * t;
+          }
+        }
+        const y = side === 'upper' ? (yCamber + halfY) : (yCamber - halfY);
+        return { x, y };
+      }
+
+      function buildHorizontalWingGeometry(cfg, profileSamples = 56, spanSamples = 26) {
+        const rootChord = cfg.rootChordCm * SCENE_SCALE;
+        const tipChord = cfg.tipChordCm * SCENE_SCALE;
+        const span = cfg.spanCm * SCENE_SCALE;
+        const wingletH = (cfg.wingletHeightCm || 0) * SCENE_SCALE;
+        const leX = -0.25 * rootChord;
+
+        const contour = [];
+        for (let i = 0; i <= profileSamples; i++) contour.push({ u: 1 - i / profileSamples, side: 'upper' });
+        for (let i = 1; i <= profileSamples; i++) contour.push({ u: i / profileSamples, side: 'lower' });
+
+        const positions = [];
+        const uvs = [];
+        const indices = [];
+        const ringLen = contour.length;
+
+        for (let j = 0; j <= spanSamples; j++) {
+          const zFrac = j / spanSamples;
+          let z = zFrac * span;
+          let yLiftTip = 0;
+          let xSweep = cfg.profileType === 'ideal_winglet' ? (0.35 * zFrac) : 0;
+
+          if (cfg.profileType === 'ideal_winglet' && zFrac > 0.86) {
+            const wT = (zFrac - 0.86) / 0.14;
+            const bendAngle = wT * THREE.MathUtils.degToRad(58);
+            yLiftTip = wingletH * (1 - Math.cos(bendAngle));
+            z = 0.86 * span + (0.14 * span) * Math.cos(bendAngle * 0.65);
+            xSweep += 0.45 * wT;
+          }
+
+          const localChord = rootChord + (tipChord - rootChord) * zFrac;
+
+          for (let i = 0; i < ringLen; i++) {
+            const { u, side } = contour[i];
+            const pt = getAirfoilPointHorizontal(u, localChord, cfg.thickRatio, cfg.camber, cfg.profileType, side);
+            positions.push(leX + xSweep + pt.x, pt.y + yLiftTip, z);
+            uvs.push(u, zFrac);
+          }
+        }
+
+        for (let j = 0; j < spanSamples; j++) {
+          for (let i = 0; i < ringLen - 1; i++) {
+            const a = j * ringLen + i;
+            const b = (j + 1) * ringLen + i;
+            const c = (j + 1) * ringLen + (i + 1);
+            const d = j * ringLen + (i + 1);
+            indices.push(a, d, b);
+            indices.push(b, d, c);
+          }
+        }
+
+        const geo = new THREE.BufferGeometry();
+        geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+        geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+        geo.setIndex(indices);
+        geo.computeVertexNormals();
+        return geo;
+      }
+
+      function createHorizontalCapShape(zFrac, cfg, samples = 48) {
+        const rootChord = cfg.rootChordCm * SCENE_SCALE;
+        const tipChord = cfg.tipChordCm * SCENE_SCALE;
+        const leX = -0.25 * rootChord;
+        const localChord = rootChord + (tipChord - rootChord) * zFrac;
+
+        const shape = new THREE.Shape();
+        for (let i = 0; i <= samples; i++) {
+          const pt = getAirfoilPointHorizontal(i / samples, localChord, cfg.thickRatio, cfg.camber, cfg.profileType, 'upper');
+          if (i === 0) shape.moveTo(leX + pt.x, pt.y);
+          else shape.lineTo(leX + pt.x, pt.y);
+        }
+        for (let i = samples; i >= 0; i--) {
+          const pt = getAirfoilPointHorizontal(i / samples, localChord, cfg.thickRatio, cfg.camber, cfg.profileType, 'lower');
+          shape.lineTo(leX + pt.x, pt.y);
+        }
+        shape.closePath();
+        return shape;
+      }
+
+      function loadWingModel(wingId) {
+        const cfg = WINGS[wingId];
+        state.wingId = wingId;
+
+        // Appliquer les valeurs par défaut du premier point d'équilibre de cette aile
+        state.v = cfg.defaultV;
+        state.alpha = cfg.defaultAlpha;
+        document.getElementById('slider-v').value = state.v;
+        document.getElementById('val-v').textContent = `${state.v.toFixed(1)} m/s`;
+        document.getElementById('slider-alpha').value = state.alpha;
+        document.getElementById('val-alpha').textContent = `${state.alpha > 0 ? '+' : ''}${state.alpha}°`;
+
+        document.getElementById('wing-caption').textContent = cfg.caption;
+        const failedBadge = document.getElementById('failed-badge');
+        if (!cfg.functional) failedBadge.classList.remove('hidden');
+        else failedBadge.classList.add('hidden');
+
+        // Boutons repères labo
+        const labContainer = document.getElementById('lab-buttons');
+        labContainer.innerHTML = '';
+        cfg.labTests.forEach((pt) => {
+          const btn = document.createElement('button');
+          btn.className = 'px-2 py-1.5 rounded-lg text-[10px] font-medium bg-slate-950 hover:bg-sky-500/20 text-sky-300 border border-sky-500/35 transition cursor-pointer truncate';
+          btn.textContent = pt.label;
+          btn.addEventListener('click', () => {
+            state.v = pt.v;
+            state.alpha = pt.alpha;
+            document.getElementById('slider-v').value = pt.v;
+            document.getElementById('val-v').textContent = `${pt.v.toFixed(1)} m/s`;
+            document.getElementById('slider-alpha').value = pt.alpha;
+            document.getElementById('val-alpha').textContent = `${pt.alpha > 0 ? '+' : ''}${pt.alpha}°`;
+            updatePhysics();
+          });
+          labContainer.appendChild(btn);
+        });
+
+        while (wingAssembly.children.length > 0) {
+          const c = wingAssembly.children[0];
+          if (c.geometry) c.geometry.dispose();
+          wingAssembly.remove(c);
+        }
+
+        let activeMat = standardSkinMat;
+        if (cfg.skinType === 'champagne_gold') {
+          activeMat = champagneGoldMat;
+        } else {
+          if (cfg.skinType === 'yellow') standardSkinMat.map = yellowTex;
+          else if (cfg.skinType === 'tuck_vert') standardSkinMat.map = tuckVertTex;
+          else standardSkinMat.map = tuckHorizTex;
+          standardSkinMat.needsUpdate = true;
+        }
+
+        const rootChord = cfg.rootChordCm * SCENE_SCALE;
+        const tipChord = cfg.tipChordCm * SCENE_SCALE;
+        const span = cfg.spanCm * SCENE_SCALE;
+        const leX = -0.25 * rootChord;
+        const rootOffsetZ = 0.55;
+
+        // 1. Mât d'attache reliant le point pivot (Z = 0) à l'emplanture (Z = rootOffsetZ)
+        if (cfg.mastType === 'streamlined_titanium') {
+          const strutShape = new THREE.Shape();
+          for (let i = 0; i <= 24; i++) {
+            const pt = getAirfoilPointHorizontal(i / 24, 1.1, 0.25, 0, 'cambered', 'upper');
+            if (i === 0) strutShape.moveTo(-0.25 + pt.x, pt.y);
+            else strutShape.lineTo(-0.25 + pt.x, pt.y);
+          }
+          for (let i = 24; i >= 0; i--) {
+            const pt = getAirfoilPointHorizontal(i / 24, 1.1, 0.25, 0, 'cambered', 'lower');
+            strutShape.lineTo(-0.25 + pt.x, pt.y);
+          }
+          strutShape.closePath();
+          const strutGeo = new THREE.ExtrudeGeometry(strutShape, { depth: rootOffsetZ + 0.25, bevelEnabled: false });
+          wingAssembly.add(new THREE.Mesh(strutGeo, satinTitaniumMat));
+        } else if (cfg.mastType === 'composite_metal') {
+          const woodStub = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, rootOffsetZ + span * 0.5, 18), balsaMat);
+          woodStub.rotation.x = Math.PI / 2;
+          woodStub.position.set(-0.08, 0, (rootOffsetZ + span * 0.5) * 0.5);
+          wingAssembly.add(woodStub);
+
+          const metalStub = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, rootOffsetZ + span * 0.5, 16), chromePinMat);
+          metalStub.rotation.x = Math.PI / 2;
+          metalStub.position.set(0.14, 0, (rootOffsetZ + span * 0.5) * 0.5);
+          wingAssembly.add(metalStub);
+
+          const greenBand = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.35, 16), greenTapeMat);
+          greenBand.rotation.x = Math.PI / 2;
+          greenBand.position.set(0.02, 0, 0.32);
+          wingAssembly.add(greenBand);
+        } else {
+          const rodEnd = cfg.mastType === 'wood_through' ? (rootOffsetZ + span + 0.45) : (rootOffsetZ + span * 0.55);
+          const woodStub = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, rodEnd, 20), balsaMat);
+          woodStub.rotation.x = Math.PI / 2;
+          woodStub.position.set(0, 0, rodEnd * 0.5);
+          wingAssembly.add(woodStub);
+        }
+
+        // 2. Surface de l'aile horizontale
+        const wingGeo = buildHorizontalWingGeometry(cfg);
+        wingGeo.translate(0, 0, rootOffsetZ);
+        const wingMesh = new THREE.Mesh(wingGeo, activeMat);
+        wingMesh.castShadow = true;
+        wingMesh.receiveShadow = true;
+        wingAssembly.add(wingMesh);
+
+        // 3. Extrémités en balsa (sauf modèle idéal monobloc)
+        if (cfg.profileType !== 'ideal_winglet') {
+          const rootCapGeo = new THREE.ExtrudeGeometry(createHorizontalCapShape(0, cfg), { depth: 0.08, bevelEnabled: false });
+          const rootCap = new THREE.Mesh(rootCapGeo, balsaMat);
+          rootCap.position.z = rootOffsetZ + 0.002;
+          wingAssembly.add(rootCap);
+
+          const tipCapGeo = new THREE.ExtrudeGeometry(createHorizontalCapShape(1, cfg), { depth: 0.08, bevelEnabled: false });
+          const tipCap = new THREE.Mesh(tipCapGeo, balsaMat);
+          tipCap.position.z = rootOffsetZ + span - 0.082;
+          wingAssembly.add(tipCap);
+        }
+
+        // 4. Volet arrière (Aile 1 Jaune)
+        if (cfg.hasFlap) {
+          const flapSpan = span * 0.35;
+          const flapChord = rootChord * 0.22;
+          const flapGeo = new THREE.BoxGeometry(flapChord, 0.09, flapSpan);
+          const flapMesh = new THREE.Mesh(flapGeo, standardSkinMat);
+          flapMesh.position.set(leX + rootChord - flapChord * 0.5, 0.04, rootOffsetZ + span - flapSpan * 0.5 - 0.15);
+          flapMesh.rotation.z = THREE.MathUtils.degToRad(-8);
+          wingAssembly.add(flapMesh);
+
+          const hinge = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.11, flapSpan * 0.95), greenTapeMat);
+          hinge.position.set(leX + rootChord - flapChord, 0.05, rootOffsetZ + span - flapSpan * 0.5 - 0.15);
+          wingAssembly.add(hinge);
+        }
+
+        const midZ = rootOffsetZ + span * 0.5;
+        liftArrow.position.set(0.35, 0.2, midZ);
+        controls.target.set(0.6, PIVOT_Y + 0.3, PIVOT_Z + midZ * 0.72);
+
+        vortexRings.forEach((vr) => {
+          vr.mesh.position.set(leX + tipChord * 0.7, 0, rootOffsetZ + span);
+        });
+
+        updatePhysics();
+      }
+
+      // =========================================================================
+      // 7. FILETS D'AIR HORIZONTAUX (DESSUS RAPIDE CYAN VS DESSOUS LENT AMBRE)
+      // =========================================================================
+      const airflowGroup = new THREE.Group();
+      scene.add(airflowGroup);
+
+      const flowParticles = [];
+      const zStations = [0.8, 2.8, 4.8, 6.8];
+
+      zStations.forEach((zPos) => {
+        [true, false].forEach((isUpper) => {
+          const pts = [];
+          const steps = 32;
+          for (let i = 0; i <= steps; i++) {
+            const t = i / steps;
+            const x = -5.8 + t * 13.5;
+            const bump = Math.exp(-Math.pow((x - 0.7) / 2.5, 2));
+            const y = PIVOT_Y + (isUpper ? (0.48 + 0.55 * bump) : (-0.48 - 0.35 * bump));
+            pts.push(new THREE.Vector3(x, y, zPos));
+          }
+          const curve = new THREE.CatmullRomCurve3(pts);
+          const lineGeo = new THREE.BufferGeometry().setFromPoints(curve.getPoints(48));
+          const lineMat = new THREE.LineBasicMaterial({
+            color: isUpper ? 0x22d3ee : 0xfbbf24,
+            transparent: true,
+            opacity: 0.32
+          });
+          airflowGroup.add(new THREE.Line(lineGeo, lineMat));
+
+          for (let p = 0; p < 2; p++) {
+            const sphere = new THREE.Mesh(
+              new THREE.SphereGeometry(0.09, 8, 8),
+              new THREE.MeshBasicMaterial({ color: isUpper ? 0x67e8f9 : 0xfcd34d })
+            );
+            airflowGroup.add(sphere);
+            flowParticles.push({
+              curve,
+              mesh: sphere,
+              isUpper,
+              zPos,
+              progress: (p * 0.5 + Math.random() * 0.2) % 1.0
+            });
+          }
+        });
+      });
+
+      // =========================================================================
+      // 8. MOTEUR PHYSIQUE D'ÉQUILIBRE CALIBRÉ & LOGIQUE DU PIVOT FIXE
+      // =========================================================================
+      let liftN = 0;
+      let weightN = 0;
+      let flightMode = 'grounded'; // 'grounded' | 'equilibrium' | 'overlift' | 'stalled' | 'unstable'
+      let targetPivotAngleRad = 0;
+
+      function updatePhysics() {
+        const cfg = WINGS[state.wingId];
+        const v = state.v;
+        const alpha = state.alpha;
+
+        const spanM = cfg.spanCm / 100;
+        const chordM = 0.5 * (cfg.rootChordCm + cfg.tipChordCm) / 100;
+        const areaM2 = cfg.areaCm2 != null ? cfg.areaCm2 / 10000 : spanM * chordM;
+
+        // Calcul de C_L calibré pour correspondre exactement aux points d'équilibre mesurés
+        const effAlphaDeg = alpha - cfg.zeroLiftDeg;
+        let cl = cfg.clSlopePerDeg * effAlphaDeg;
+
+        const isStalled = Math.abs(alpha) > cfg.stallDeg;
+        if (isStalled) {
+          const peakCl = cfg.clSlopePerDeg * (cfg.stallDeg - cfg.zeroLiftDeg);
+          cl = Math.sign(cl || 1) * peakCl * 0.48;
+        }
+
+        // Équation de Bernoulli : ΔP = ½·ρ·v²·C_L
+        const q = 0.5 * RHO * v * v;
+        const deltaP = q * cl;
+
+        const speedFactor = Math.max(-0.4, Math.min(0.68, cl * 0.22));
+        const vTop = v * Math.sqrt(Math.max(0.05, 1 + speedFactor));
+        const vBot = v * Math.sqrt(Math.max(0.05, 1 + speedFactor - cl));
+
+        liftN = deltaP * areaM2;
+        weightN = (cfg.massG / 1000) * G;
+
+        // Mise à jour en direct dans le panneau Bernoulli
+        document.getElementById('bern-v-top').textContent = `${vTop.toFixed(2)} m/s`;
+        document.getElementById('bern-v-bot').textContent = `${vBot.toFixed(2)} m/s`;
+        document.getElementById('bern-dp').textContent = `${deltaP >= 0 ? '+' : ''}${deltaP.toFixed(2)} Pa`;
+        document.getElementById('bern-forces').textContent = `${liftN.toFixed(2)} / ${weightN.toFixed(2)} N`;
+
+        // Inclinaison de l'angle d'attaque α autour de l'axe Z
+        pitchGroup.rotation.z = THREE.MathUtils.degToRad(-alpha);
+
+        // Ratio Portance / Poids (L / mg) :
+        // - ratio < 0.88 : AU SOL (butée basse -12°)
+        // - 0.88 <= ratio <= 1.18 : ZONE D'ÉQUILIBRE STABLE (l'aile s'élève à l'horizontale 0° !)
+        // - ratio > 1.18 : SUR-PORTANCE / INSTABLE (l'aile se cabre excessivement vers la butée haute +26°)
+        const ratio = weightN > 0 ? (liftN / weightN) : 0;
+        const pct = Math.round(ratio * 100);
+        let elevDeg = 0;
+
+        if (!cfg.functional && v > 2.2) {
+          flightMode = 'unstable';
+          elevDeg = Math.max(-10, Math.min(10, (ratio - 1) * 14));
+        } else if (isStalled && v > 1.5) {
+          flightMode = 'stalled';
+          elevDeg = -9.0;
+        } else if (ratio < 0.88 || v < 0.5) {
+          flightMode = 'grounded';
+          // Monte progressivement de la butée basse (-12°) vers l'horizontale à l'approche du décollage
+          const progress = Math.max(0, ratio / 0.88);
+          elevDeg = -12.0 * (1 - progress * 0.7);
+        } else if (ratio <= 1.18) {
+          flightMode = 'equilibrium';
+          // Position d'équilibre stable horizontale (0° à +2°)
+          elevDeg = (ratio - 1.0) * 12.0;
+        } else {
+          flightMode = 'overlift';
+          // Excès de portance : l'aile monte trop haut et devient instable (+12° à +28°)
+          elevDeg = Math.min(28.0, 12.0 + (ratio - 1.18) * 28.0);
+        }
+
+        // Rotation négative autour de X soulève le saumon (+Z) vers +Y
+        targetPivotAngleRad = THREE.MathUtils.degToRad(-elevDeg);
+
+        // Flèche verte de portance L
+        const liftLen = Math.min(4.6, Math.max(0.25, Math.abs(liftN) * 4.5));
+        liftArrow.setDirection(new THREE.Vector3(0, liftN >= 0 ? 1 : -1, 0));
+        liftArrow.setLength(liftLen, 0.5, 0.3);
+
+        // Mise à jour du voyant d'état
+        const card = document.getElementById('status-card');
+        const title = document.getElementById('status-title');
+        const sub = document.getElementById('status-sub');
+
+        if (flightMode === 'unstable') {
+          card.className = 'rounded-xl p-3 border-2 border-rose-500 bg-rose-950/88 text-center transition-all';
+          title.className = 'text-sm font-extrabold tracking-wide text-rose-300';
+          title.textContent = 'NON FONCTIONNELLE / INSTABLE';
+          sub.className = 'text-[11px] font-mono-tech text-rose-200/85 mt-0.5';
+          sub.textContent = `Oscillation violente • L = ${liftN.toFixed(2)} N vs mg = ${weightN.toFixed(2)} N`;
+          vortexGroup.visible = true;
+        } else if (flightMode === 'stalled') {
+          card.className = 'rounded-xl p-3 border-2 border-amber-500 bg-amber-950/88 text-center transition-all';
+          title.className = 'text-sm font-extrabold tracking-wide text-amber-300';
+          title.textContent = 'DÉCROCHAGE (α trop élevé)';
+          sub.className = 'text-[11px] font-mono-tech text-amber-200/85 mt-0.5';
+          sub.textContent = `Décollement de l'air • L chute à ${liftN.toFixed(2)} N`;
+          vortexGroup.visible = false;
+        } else if (flightMode === 'equilibrium') {
+          card.className = 'rounded-xl p-3 border-2 border-emerald-400 bg-emerald-950/88 text-center transition-all';
+          title.className = 'text-sm font-extrabold tracking-wide text-emerald-300';
+          title.textContent = 'VOL STABLE EN ÉQUILIBRE (L ≈ mg)';
+          sub.className = 'text-[11px] font-mono-tech text-emerald-200/90 mt-0.5';
+          sub.textContent = `Aile horizontale stable • L (${liftN.toFixed(2)} N) ≈ mg (${weightN.toFixed(2)} N) [${pct}%]`;
+          vortexGroup.visible = false;
+        } else if (flightMode === 'overlift') {
+          card.className = 'rounded-xl p-3 border-2 border-amber-400 bg-amber-950/85 text-center transition-all';
+          title.className = 'text-sm font-extrabold tracking-wide text-amber-300';
+          title.textContent = 'SUR-PORTANCE / INSTABLE (L >> mg)';
+          sub.className = 'text-[11px] font-mono-tech text-amber-100/85 mt-0.5';
+          sub.textContent = `Trop de portance (${pct}%) • Réduisez α pour stabiliser !`;
+          vortexGroup.visible = false;
+        } else {
+          card.className = 'rounded-xl p-3 border-2 border-slate-700 bg-slate-900/90 text-center transition-all';
+          title.className = 'text-sm font-extrabold tracking-wide text-slate-300';
+          title.textContent = 'AU SOL / PORTANCE INSUFFISANTE';
+          sub.className = 'text-[11px] font-mono-tech text-slate-400 mt-0.5';
+          sub.textContent = `L (${liftN.toFixed(2)} N) < mg (${weightN.toFixed(2)} N) • Ratio : ${pct} %`;
+          vortexGroup.visible = false;
+        }
+      }
+
+      // =========================================================================
+      // 9. ÉVÉNEMENTS INTERFACE
+      // =========================================================================
+      document.querySelectorAll('.wing-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('.wing-btn').forEach((b) => {
+            b.classList.remove('active', 'bg-amber-500/20', 'text-amber-300', 'border-amber-400/60', 'bg-red-500/20', 'text-red-200', 'border-red-400/60', 'bg-rose-500/25', 'text-rose-200', 'border-rose-400/70');
+            b.classList.add('bg-slate-900/90', 'text-slate-300', 'border-transparent');
+          });
+          const id = btn.getAttribute('data-wing');
+          btn.classList.remove('bg-slate-900/90', 'text-slate-300', 'border-transparent');
+          if (id === 'wing1' || id === 'wing6') btn.classList.add('active', 'bg-amber-500/20', 'text-amber-300', 'border-amber-400/60');
+          else if (id === 'wing5') btn.classList.add('active', 'bg-rose-500/25', 'text-rose-200', 'border-rose-400/70');
+          else btn.classList.add('active', 'bg-red-500/20', 'text-red-200', 'border-red-400/60');
+
+          loadWingModel(id);
+        });
+      });
+
+      document.getElementById('slider-v').addEventListener('input', (e) => {
+        state.v = parseFloat(e.target.value);
+        document.getElementById('val-v').textContent = `${state.v.toFixed(1)} m/s`;
+        updatePhysics();
+      });
+
+      document.getElementById('slider-alpha').addEventListener('input', (e) => {
+        state.alpha = parseFloat(e.target.value);
+        document.getElementById('val-alpha').textContent = `${state.alpha > 0 ? '+' : ''}${state.alpha}°`;
+        updatePhysics();
+      });
+
+      const panel = document.getElementById('control-panel');
+      document.getElementById('mobile-toggle-btn').addEventListener('click', () => panel.classList.remove('translate-y-full'));
+      document.getElementById('mobile-close-btn').addEventListener('click', () => panel.classList.add('translate-y-full'));
+
+      window.addEventListener('resize', () => {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+      });
+
+      // =========================================================================
+      // 10. BOUCLE D'ANIMATION (PIVOT FIXE & STABILITÉ EN VOL)
+      // =========================================================================
+      loadWingModel('wing1');
+
+      const clock = new THREE.Clock();
+      let smoothPivotRotX = 0;
+
+      function animate() {
+        requestAnimationFrame(animate);
+        const dt = clock.getDelta();
+        const elapsed = clock.getElapsedTime();
+
+        // Rotation autour du point pivot fixe sur la tige
+        let desiredRotX = targetPivotAngleRad;
+        if (flightMode === 'unstable') {
+          desiredRotX += Math.sin(elapsed * 24) * THREE.MathUtils.degToRad(5.0) * (state.v / 10);
+        } else if (flightMode === 'stalled') {
+          desiredRotX += Math.sin(elapsed * 18) * THREE.MathUtils.degToRad(3.2);
+        } else if (flightMode === 'overlift') {
+          desiredRotX += Math.sin(elapsed * 14) * THREE.MathUtils.degToRad(2.2);
+        } else if (flightMode === 'equilibrium') {
+          // Micro-flottement naturel ultra-doux montrant que l'aile est libre et stabilisée dans l'air
+          desiredRotX += Math.sin(elapsed * 3.2) * THREE.MathUtils.degToRad(0.35);
+        }
+
+        smoothPivotRotX += (desiredRotX - smoothPivotRotX) * 0.08;
+        pivotJointGroup.rotation.x = smoothPivotRotX;
+
+        // Tourbillons marginaux du prototype non fonctionnel
+        if (vortexGroup.visible) {
+          vortexRings.forEach((vr) => {
+            const phase = (elapsed * (0.8 + state.v * 0.14) + vr.idx * 0.16) % 1.0;
+            vr.mesh.position.x = 1.2 + phase * 6.5;
+            vr.mesh.rotation.x = elapsed * 8 + vr.idx;
+            vr.mesh.scale.setScalar(0.55 + phase * 1.3);
+            vr.mesh.material.opacity = (1 - phase) * 0.75;
+          });
+        }
+
+        // Particules d'air suivant l'inclinaison de l'aile
+        if (state.v > 0.05) {
+          const baseSpeed = (state.v / 10) * 0.85;
+          flowParticles.forEach((p) => {
+            const bernoulliBoost = p.isUpper && state.alpha > -2 ? 1.34 : 0.87;
+            p.progress = (p.progress + dt * baseSpeed * bernoulliBoost) % 1.0;
+            const pos = p.curve.getPointAt(p.progress);
+            p.mesh.position.copy(pos);
+
+            const armDist = Math.max(0, p.zPos - (PIVOT_Z + 0.22));
+            p.mesh.position.y += Math.sin(-smoothPivotRotX) * armDist;
+
+            if (p.progress > 0.48) {
+              const wake = (p.progress - 0.48) / 0.52;
+              p.mesh.position.y -= Math.sin(THREE.MathUtils.degToRad(state.alpha)) * 1.05 * wake;
+              if ((flightMode === 'unstable' || flightMode === 'stalled') && p.isUpper) {
+                p.mesh.position.y += Math.sin(p.progress * 32 + elapsed * 18) * 0.28 * wake;
+              }
+            }
+          });
+        }
+
+        controls.update();
+        renderer.render(scene, camera);
+      }
+
+      window.onload = function () {
+        animate();
+      };
+    })();
+  </script>
+</body>
+</html>
